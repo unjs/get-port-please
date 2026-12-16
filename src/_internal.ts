@@ -51,7 +51,7 @@ export function _tryPort(
 
 export function _getLocalHosts(additional: HostAddress[]): HostAddress[] {
   const hosts = new Set<HostAddress>(additional);
-  for (const _interface of Object.values(networkInterfaces())) {
+  for (const _interface of Object.values(networkInterfaces() || {})) {
     for (const config of _interface || []) {
       if (
         config.address &&
@@ -66,14 +66,40 @@ export function _getLocalHosts(additional: HostAddress[]): HostAddress[] {
   return [...hosts];
 }
 
+export function _getHostsToCheck(
+  host: HostAddress | HostAddress[],
+): HostAddress[] {
+  if (!host) {
+    return _getLocalHosts([undefined /* default */, "0.0.0.0"]);
+  }
+  if (Array.isArray(host)) {
+    return host;
+  }
+  if (host === "0.0.0.0" || host === "::" || host === "::1") {
+    return [host, undefined];
+  }
+  return [host, "0.0.0.0", undefined];
+}
+
 export async function _findPort(
   ports: number[],
   host: HostAddress,
 ): Promise<PortNumber> {
+  const hosts = _getHostsToCheck(host);
   for (const port of ports) {
-    const r = await _tryPort(port, host);
-    if (r) {
-      return r;
+    let available: PortNumber | false = port;
+    for (const _host of hosts) {
+      const r = await _tryPort(available, _host);
+      if (r === false) {
+        available = false;
+        break;
+      }
+      if (available === 0 && r !== 0) {
+        available = r;
+      }
+    }
+    if (available) {
+      return available;
     }
   }
 }

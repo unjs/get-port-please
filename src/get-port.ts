@@ -13,6 +13,7 @@ import {
   _findPort,
   _fmtOnHost,
   _generateRange,
+  _getHostsToCheck,
   _getLocalHosts,
   _tryPort,
   _log,
@@ -150,13 +151,8 @@ export async function checkPort(
   host: HostAddress | HostAddress[] = process.env.HOST,
   verbose?: boolean,
 ): Promise<PortNumber | false> {
-  if (!host) {
-    host = _getLocalHosts([undefined /* default */, "0.0.0.0"]);
-  }
-  if (!Array.isArray(host)) {
-    return _tryPort(port, host);
-  }
-  for (const _host of host) {
+  const hosts = _getHostsToCheck(host);
+  for (const _host of hosts) {
     const _port = await _tryPort(port, _host);
     if (_port === false) {
       if (port < 1024 && verbose) {

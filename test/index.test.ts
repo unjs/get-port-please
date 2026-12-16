@@ -55,6 +55,16 @@ describe("getPort", () => {
       const port3 = await getPort(3000);
       expect(port3).not.toEqual(3001);
     });
+
+    test("detects collision with wildcard 0.0.0.0 when host is localhost", async () => {
+      portBlocker = await blockPort(3050, "0.0.0.0");
+      const port = await getPort({
+        host: "localhost",
+        port: 3050,
+        portRange: [3050, 3060],
+      });
+      expect(port).not.toEqual(3050);
+    });
   });
 
   describe("ipv6", () => {
