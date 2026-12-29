@@ -15,7 +15,6 @@ import {
   _fmtOnHost,
   _generateRange,
   _getLocalHosts,
-  _tryPort,
   _log,
   _validateHostname,
 } from "./_internal";
