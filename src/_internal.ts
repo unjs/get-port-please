@@ -33,12 +33,17 @@ export function _generateRange(from: number, to: number): number[] {
 export function _tryPort(
   port: PortNumber,
   host: HostAddress,
+  ignoreUnsupported = false,
 ): Promise<PortNumber | false> {
   return new Promise((resolve) => {
     const server = createServer();
     server.unref();
-    server.on("error", () => {
-      resolve(false);
+    server.on("error", (error: NodeJS.ErrnoException) => {
+      // A wildcard probe on a system without that address family is not a
+      // collision: the port can still be used on the requested host.
+      const unsupported =
+        error.code === "EAFNOSUPPORT" || error.code === "EADDRNOTAVAIL";
+      resolve(ignoreUnsupported && unsupported ? port : false);
     });
     server.listen({ port, host }, () => {
       const { port } = server.address() as AddressInfo;
@@ -66,12 +71,31 @@ export function _getLocalHosts(additional: HostAddress[]): HostAddress[] {
   return [...hosts];
 }
 
+export async function _checkPort(
+  port: PortNumber,
+  host: HostAddress,
+): Promise<PortNumber | false> {
+  const result = await _tryPort(port, host);
+  if (!result || !port || !host) {
+    return result;
+  }
+  // A server bound to a wildcard address can be missed when `host` resolves
+  // to the other address family (for example `localhost` as `[::1]` while
+  // another server listens on `0.0.0.0`), so probe both wildcards as well.
+  for (const wildcard of ["0.0.0.0", "::"]) {
+    if (wildcard !== host && (await _tryPort(port, wildcard, true)) === false) {
+      return false;
+    }
+  }
+  return result;
+}
+
 export async function _findPort(
   ports: number[],
   host: HostAddress,
 ): Promise<PortNumber> {
   for (const port of ports) {
-    const r = await _tryPort(port, host);
+    const r = await _checkPort(port, host);
     if (r) {
       return r;
     }

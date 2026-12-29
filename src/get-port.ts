@@ -10,6 +10,7 @@ import type {
 
 import {
   GetPortError,
+  _checkPort,
   _findPort,
   _fmtOnHost,
   _generateRange,
@@ -135,7 +136,7 @@ export async function waitForPort(
   const delay = options.delay || 500;
   const retries = options.retries || 4;
   for (let index = retries; index > 0; index--) {
-    if ((await _tryPort(port, options.host)) === false) {
+    if ((await _checkPort(port, options.host)) === false) {
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, delay));
@@ -154,10 +155,10 @@ export async function checkPort(
     host = _getLocalHosts([undefined /* default */, "0.0.0.0"]);
   }
   if (!Array.isArray(host)) {
-    return _tryPort(port, host);
+    return _checkPort(port, host);
   }
   for (const _host of host) {
-    const _port = await _tryPort(port, _host);
+    const _port = await _checkPort(port, _host);
     if (_port === false) {
       if (port < 1024 && verbose) {
         _log(

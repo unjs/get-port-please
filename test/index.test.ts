@@ -1,7 +1,7 @@
 import { Server } from "node:net";
 import { networkInterfaces } from "node:os";
 import { describe, test, expect, beforeEach, afterEach, vi } from "vitest";
-import { getPort, getRandomPort } from "../src";
+import { checkPort, getPort, getRandomPort } from "../src";
 import { _generateRange, _getLocalHosts } from "../src/_internal";
 import { blockPort } from "./utils";
 
@@ -54,6 +54,19 @@ describe("getPort", () => {
       expect(port2).toEqual(3001);
       const port3 = await getPort(3000);
       expect(port3).not.toEqual(3001);
+    });
+  });
+
+  describe("wildcard collision", () => {
+    test("wildcard server is detected when host is localhost", async () => {
+      portBlocker = await blockPort(3105, "0.0.0.0");
+      expect(await checkPort(3105, "localhost")).toBe(false);
+      const port = await getPort({
+        host: "localhost",
+        port: 3105,
+        portRange: [3106, 3110],
+      });
+      expect(port).toEqual(3106);
     });
   });
 
